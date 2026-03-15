@@ -1,0 +1,75 @@
+# Author(s):    zhuan
+# Date:         2025/9/4
+# Time:         15:51
+
+# Your code starts here
+defaults:
+  - data_pipeline: test_for_episode
+  - model: test_for_episode
+  - main: main
+  - _self_
+
+# ==== 子树别名 =====================
+data: ${ data_pipeline }
+module: ${ model.model }
+env: ${ model.env }
+env_params: ${ model.env_params }
+switch: ${ main.switch }
+schedule: ${ main.schedule }
+tuning: ${ main.tuning }
+train: ${ main.train }
+test: ${ main.test }
+read_db: ${ main.read_db }
+transform: ${ main.transform }
+# ==== 项目内容根 ==================================
+dir_path: '/mnt/sdb/home/dingweizu/zhuangzx/RTK_KF_CeHuiYuan/'
+results_path: 'results'
+data_dir: 'data'
+# ==== 重要全局运行参数 ====================================
+result_type: '3D_RMSE' # 2D_RMSE | 3D_RMSE | 2D_mean | 3D_mean
+target_record_trip_type: "mean" # "trip_forest" | "trip_highway" | "trip_canyon" | "trip_openroad" | "trip_overpass" | "mean"
+test_for_episode: true # 是否开启整条路径测试
+seed: 12 # 随机数种子
+verbose: 1 # 0: 静默模式 1: 输出适中信息：对象级开关与进程info 2: 输出最多信息：对象方法级输入输出info
+envmod: 'FDESKF_CeHuiYuan' # StableRwdEnv \ losposcovR_onlyRNallcorrect_v2 / Handmake_Rwd_Env / Stable_Rwd_and_Vel_Env
+vec_env_mode: 'None_None' # 可选 'obs_rwd'| 'obs_None'|'None_rwd'|'None_None'
+# ==== 异步环境与聚合线程参数 =============================
+start_method: 'fork' # SubprocEnv多线程模式，可选 'spawn'|'fork'|'forkaserver'
+flush_interval: 32 # 设置每个episode的发送缓存大小，使每次收集完一整个episode的表再发送缓存
+agg_batch_size: 512 # 聚合数据大小flush_interval：建议 8–32 之间; 聚合线程 batch：建议 256–1024；
+CHUNK_SIZE: 2048 # 聚合线程最大单次写入行数chunk_size 可以根据Queue队列性能调整
+extend_col: [
+  # 抽象出了数据处理的traj结果保留部分
+  # data_pipeline中用于env返回的目标列，分两块1块是计算结果的target_col,另一块是额外的信息
+  'UTCtime','ecefX_gt', 'ecefY_gt', 'ecefZ_gt',
+  'X_RLpredict', 'Y_RLpredict', 'Z_RLpredict',
+  'XEcefMeters_rtk', 'YEcefMeters_rtk', 'ZEcefMeters_rtk',
+
+  'X_KFpredict', 'Y_KFpredict', 'Z_KFpredict',
+  'llerr_rtk', 'llerr_rl', 'llerr_kf',
+  'dist_err_rtk','dist_err_rl','dist_err_kf',
+  'h_err_rtk','h_err_rl','h_err_kf',
+  #  'HPL', 'solution_stat',
+  #  'CN0_mean', 'EA_mean',  'satnum',
+]
+target_col: [
+  # 抽象出了数据处理的pd结果计算部分
+  'ecefX_gt', 'ecefY_gt', 'ecefZ_gt',
+  'X_RLpredict', 'Y_RLpredict', 'Z_RLpredict',
+  'XEcefMeters_rtk', 'YEcefMeters_rtk', 'ZEcefMeters_rtk'
+]
+# ==== 选项设置 ==================================
+env_class: {
+  'FDESKF': FDESKF,
+  'FDESKF_static': FDESKF_static,
+  'FDESKF_CeHuiYuan': FDESKF_CeHuiYuan,
+}
+
+#================== 会被全局脚本替代的日志参数,为了不产生日志歧义全部设置为None ====================
+ex: "fine_tune"
+log_path: None
+test_path: None
+tensorboard_log_path: None
+best_model_save_path: None
+gpu_id: 5
+is_multi_gpu: False # 为了多gpu训练和测试不改变日志接口而设置的值, 单gpu训练和测试会替换日志和额外的文件保存参数

@@ -1,0 +1,198 @@
+switch: # 互斥选项，四选一
+  description: "训练/测试/调参/读取/转换"
+  train: false
+  test: true
+  tuning: false
+  read_db: false
+  transform: false
+# TODO: 确定最佳超参 后总体step数：186898 / 验证step数： 16997 / 训练step数： 169901 / 轨迹数：219（199+20）/ 平均step数：853
+
+# --- Optional read_db ---
+read_db:
+  enabled: ${ switch.read_db }
+  description: "读取Optuna数据库最好超参数"
+  task: 'best_err_reduction'
+  trial_timesteps: 384525
+  date: 20260118_3
+  study_name: ppo_recurrent_tuning_${.trial_timesteps}_${.date}
+  db_path: sqlite:////mnt/sdb/home/dingweizu/zhuangzx/HAIGE_KF_Refactoring/results/RL_optuna/RPPO_trial_${.trial_timesteps}_${.date}.db
+  read_lines_num: 30
+
+# --- Optional training ---
+train:
+  enabled: ${ switch.train }
+  description: "训练"
+  training_envs: 4 # 异步并行环境数
+  total_timesteps: 38452500 #
+  progress_bar: False
+  eval_freq: 1152 #验证频率默认//9
+  keep_alive: True
+  traj_record: False
+  debug_r_terms: True
+  rtk_valid_point_test: Mode1 # Mode1: 固定解/浮点解测试 Mode2: 差分解/单点解测试 None: 全局测试
+  rtk_valid_level: 1
+  verbose: ${ verbose } # 0: no info, 1: 对象级开关与进程info 2: 对象方法级输入输出info
+  method_mode: "async_episode" # 'async_triptype' | 'single_env'| 'async_episode'
+  test_type_list: [ 'trip_overpass','trip_openroad','trip_canyon','trip_forest' ]
+  #  test_type_list: [ 'trip_forest' ]
+  read_pth: false
+  env_pth: "/mnt/sdb/home/dingweizu/zhuangzx/HAIGE_KF_Refactoring/results/best_models/train_20260127_0/gpu-4_ex-finetune_t5/seed-12/BestEnv_Step=131072_2D_RMSE=29.625.pkl"
+  model_pth: "/mnt/sdb/home/dingweizu/zhuangzx/HAIGE_KF_Refactoring/results/best_models/train_20260127_0/gpu-4_ex-finetune_t5/seed-12/BestModel_Step=131072_2D_RMSE=29.625.pth"
+
+# --- Optuna tuning (optional) ---
+tuning:
+  enabled: ${ switch.tuning }           # 打开调参：tuning.enabled=true
+  description: "Optuna调参"
+  task: 'last_err_reduction' # 最佳指標或者最新指標作爲调优任务'best_err_reduction' | 'last_err_reduction'
+  result_pth: "/mnt/sdb/home/dingweizu/zhuangzx/HAIGE_KF_Refactoring/results/RL_optuna"
+  #  快速粗搜（Optuna）：total_timesteps = 102_400（约 6 小时/试验）。
+  #  足够越过“冷启动+早期学习”区间（~20k 步），能看见趋势分化并兼顾搜索吞吐。
+  #  常规精搜（Optuna）：total_timesteps = 204_800（约 24 小时/试验）。
+  #  在日志所示的持续改善阶段再延长一倍，减少“误剪优解”的风险。
+  #  最终收敛训练：total_timesteps = 500_000～1_000_000（约 18～22 小时）。
+  trial_timesteps: 384525     # 实际是 num_timesteps 环境step数, 181248为当前所有训练数据集的step数
+  date: 20260124_0
+  n_trials: 100 # 尝试次数
+  trial_num: none
+  study_name: ppo_recurrent_tuning_${.trial_timesteps}_${.date}
+  storage: sqlite:////mnt/sdb/home/dingweizu/zhuangzx/HAIGE_KF_Refactoring/results/RL_optuna/RPPO_trial_${.trial_timesteps}_${.date}.db            # 如需持久化/断点续跑：sqlite:///results/optuna/ppo.db
+  load_if_exists: true
+  sampler: tpe             # tpe | random
+
+  # 选择启用的 pruner： hyperband | sha | median | none
+  pruner: hyperband
+
+  # —— Hyperband 专属参数（建议值如下，可按需覆盖）——
+  hb_min_resource: ${.trial_timesteps} # 表示最小训练资源 默认//9, 注意对齐rung序列
+  hb_max_resource: "auto" # 一般等于每个 trial 的总迭代数
+  hb_reduction_factor: 3                # 每一层保存 1/r 的 trial；3~6 常用
+  hb_bootstrap_count: 0                 # 前几次rung不 prune，正常写 5
+  # rung序列 。例如当 hb_min_resource=1、hb_reduction_factor=6 时，rung 大致是：1, 6, 36, 216, 1296, 7776, 46656, 279936 ...。
+  # 计算公式 The number of brackets = floor(log_{reduction_factor}(max_resource / min_resource)) + 1.
+  # 参考网站： https://optuna.readthedocs.io/zh-cn/stable/reference/generated/optuna.pruners.HyperbandPruner.html
+
+  # —— 若改为 SHA（Successive Halving），也给一份可调参数 ——
+  sha_min_resource: auto
+  sha_reduction_factor: 3
+  sha_min_early_stopping_rate: 0
+
+  # —— MedianPruner 的常见参数（如改回 median 时用）——
+  n_startup_trials: 5
+  n_warmup_steps: ${.trial_timesteps}
+  interval_steps: ${.trial_timesteps}
+  repeats: 3
+  direction: maximize      # 我们要“越大越好”的 3D误差下降率（百分比）
+  n_jobs: 1
+  timeout: null            # 也可设一个总时长（秒），与 n_trials 二选一
+  progress_bar: true
+  seed_base: 42
+  overwrite_schedule: true # 调参时关闭 schedule，保证建议值被采用，没有被tuning覆盖的选项将由schedule.params覆盖
+
+# --- Optional test ---
+test:
+  enabled: ${ switch.test } # test 模式会置为true
+  description: "测试"
+  all_episodes: true # 是否开启全套(全体数据)测试，与其他正常测试互斥
+  traj_record: true
+  rtk_resist_method: IVW # IVW: 逆方差加权 | KF: 标准KF
+  rtk_valid_point_test: None # Mode1: 固定解/浮点解测试 Mode2: 差分解/单点解测试 None: 全局测试
+  rtk_valid_level: 2
+  RESET_LIMIT: 8
+  FDESKF_testmod: "raw_KF" # "raw_KF" | "RQ_only" | "K_only" | "RQK"
+  #  test_type_list: [ 'trip_canyon' ] # 任选1个场景测试或者全套测试
+  test_type_list: [ 'trip_overpass','trip_openroad','trip_canyon','trip_forest' ] # 任选1个场景测试或者全套测试
+  model_pth: "/mnt/sdb/home/dingweizu/zhuangzx/RTK_KF_CeHuiYuan/results/best_model/2026-02-05/13-03-08/gpu=5_ex=fine_tune/LastModel_Step=4096_3D_RMSE=4.351.pth"
+  env_pth: "/mnt/sdb/home/dingweizu/zhuangzx/RTK_KF_CeHuiYuan/results/best_model/2026-02-05/13-03-08/gpu=5_ex=fine_tune/LastEnv_Step=4096_3D_RMSE=4.351.pkl"
+  keep_alive: False
+  method_mode: "async_episode" # 'async_triptype' | 'single_env'| 'async_episode'
+  eval_freq: 1 # test无用参数，为了与learn同类一致
+  verbose: ${ verbose } # 0: no info, 1: 对象级开关与进程info 2: 对象方法级输入输出info
+
+# --- Optional transform ---
+transform:
+  enabled: ${ switch.transform }
+  description: "数据转换"
+  model_pth: "/mnt/sdb/home/dingweizu/zhuangzx/HAIGE_KF_Refactoring/results/best_models/train_20260107/gpu-3_ex-optuna_t3/seed-12/TrialNum=0/FinalModel_Step=385024_2D_RMSE=22.68_TrialNum=0.pth"
+  env_pth: "/mnt/sdb/home/dingweizu/zhuangzx/HAIGE_KF_Refactoring/results/best_models/train_20260107/gpu-3_ex-optuna_t3/seed-12/TrialNum=0/FinalEnv_Step=385024_2D_RMSE=22.68_TrialNum=0.pkl"
+  keep_alive: False
+  verbose: ${ verbose }
+  save_name: "TF_model_len5.keras"
+  save_path: $"/mnt/sdb/home/dingweizu/zhuangzx/HAIGE_KF_Refactoring/results/TF_models/{.save_name}"
+
+# --- Optional schedule ---
+schedule:
+  enabled: true         # 开/关学习率schedule（总开关）
+  description: "调度器schedule"
+  # ==== lr =========================================
+  lr:
+    mode: linear          # 可选: none | linear | cosine_decent/ascend | piecewise | static
+    start: 3e-5      # 仅 linear/cosine 有效（起始值，对应progress=1）
+    end: 1e-6         # 仅 linear/cosine 有效（结束值，对应progress=0）
+    piecewise: [ [ 0.8, 8.0e-05 ], [ 0.5, 4.0e-05 ], [ 0.2, 1.5e-05 ] ]
+    #    warmup_ratio: 0.03
+    # 仅 piecewise 模式使用：[[0.8, 8.0e-05], [0.5, 4.0e-05], [0.2, 1.5e-05]]
+  # ==== crl ======================================
+  clr:
+    mode: linear
+    start: 3e-4
+    end: 5e-6
+    piecewise:
+      - [ 0.8, 0.20 ]
+      - [ 0.5, 0.17 ]
+      - [ 0.2, 0.15 ]
+  # ==== clip_range =================================
+  cr:
+    mode: linear
+    start: 0.2
+    end: 0.15
+    piecewise:
+      - [ 0.8, 0.20 ]
+      - [ 0.5, 0.17 ]
+      - [ 0.2, 0.15 ]
+
+  # ==== clip_range_vf ========================
+  #    cr_vf:
+  #      mode: linear
+  #      start: 0.39058020974782004
+  #      end: 0.05
+  #      piecewise:
+  #        - [ 0.8, 0.20 ]
+  #        - [ 0.5, 0.17 ]
+  #        - [ 0.2, 0.15 ]
+
+  # ==== ent_coef ===================================
+  ent:
+    mode: linear
+    start: 1e-4
+    end: 1e-8
+    piecewise:
+      - [ 0.99, 0.00560830220476074 ]
+      - [ 0.5, 0.001 ]
+      - [ 0.2, 0.000799819860520697 ]
+  # ==== vf_coef ====================================
+  vf:
+    mode: static
+    start: 0.5
+    end: 0.5
+
+    piecewise:
+      - [ 0.99, 10 ]
+      - [ 0.5, 100 ]
+      - [ 0.2, 100 ]
+  # ==== target_kl ===================================
+  tkl:
+    mode: static
+    start: 0.02
+    end: 0.015
+    piecewise:
+      - [ 0.98, 0.0137397836900157 ]
+      - [ 0.5, 0.01 ]
+      - [ 0.2, 0.005 ]
+  params:
+    learning_rate: 3e-5
+    critic_learning_rate: 3e-4
+    clip_range: 0.2
+    #      clip_range_vf: 0.2
+    ent_coef: 1e-4
+    vf_coef: 0.5
+    target_kl: 0.015

@@ -1,0 +1,259 @@
+model:
+  RPPO:
+    policy: "MultiInputLstmPolicy"
+    verbose: ${ verbose }
+    seed: ${ seed }
+    n_epochs: 5
+
+    n_steps: 1024
+
+    batch_size: 128
+    # 保持每个batch大概32~64个
+    gamma: 0.99
+
+    gae_lambda: 0.965
+
+    max_grad_norm: 0.5
+    use_sde: false
+    sde_sample_freq: 64
+
+  #    target_kl: 0.0137397836900157a
+  policy:
+    pi: [ 256,128 ] # net_arch: List[Union[int, Dict[str, List[int]]]],
+    vf: [ 256,128 ]
+
+    #activation_fn: Mish
+    #    activation_fn: SiLU
+    activation_fn: Tanh
+
+    log_std_init: -0.5
+    squash_output: False
+    n_lstm_layers: 1
+    lstm_hidden_size: 256
+    use_expln: False
+env:
+  train_env:
+    mode: 'train'
+    phase: 'phase_1'
+    warmup_steps: 384525
+    triptype: 'trip_full'
+    #    triptype: 'trip_forest'
+    tripID_range_ratio: 1
+    episode_range_ratio: [ 0., 1. ]
+    #    state_action_scale: 0.1
+    obs_dim: 3
+    confidence_level: 0.997
+    continuous_action_space: [ -1, 1 ]
+    tripdata_sort: 'sorted'
+    baseline_mod: 'rtk'
+    traj_len: 2
+    noise_scale_dic: { 'R': 4.0 ,"K": 0.1 }
+    #    noise_scale_dic: { 'R': 0.06481574,'Q': 5.0,'P_fix': 3. }
+    verbose: ${ verbose }
+  eval_env:
+    mode: 'eval'
+    phase: 'phase_1'
+    tripID_range_ratio: 1
+    episode_range_ratio: [ 0., 1. ]
+    #    state_action_scale: 0.1
+    obs_dim: 3
+    confidence_level: 0.997
+    continuous_action_space: [ -1, 1 ]
+    tripdata_sort: 'sorted'
+    baseline_mod: 'rtk'
+    traj_len: 2
+    noise_scale_dic: { 'R': 4.0 ,"K": 0.1 }
+    #    noise_scale_dic: { 'R': 0.06481574,'Q': 5.0,'P_fix': 3. }
+    verbose: ${ verbose }
+  test_env:
+    mode: 'test'
+    phase: 'phase_1'
+    tripID_range_ratio: 1
+    episode_range_ratio: [ 0., 1. ]
+    #    state_action_scale: 0.1
+    obs_dim: 3
+    confidence_level: 0.997
+    continuous_action_space: [ -1, 1 ]
+    tripdata_sort: 'sorted'
+    baseline_mod: 'rtk'
+    traj_len: 2
+    noise_scale_dic: { 'R': 4.0 ,"K": 0.1 }
+    #    noise_scale_dic: { 'R': 0.06481574,'Q': 5.0,'P_fix': 3. }
+    verbose: ${ verbose }
+env_params:
+  # normalize parameters
+  # for 170 datasets lat [37.7770066, 34.1405127] lon [-118.315262, -122.4331823]
+  min_sat_num_diff: 3
+  bad_sat_num: 5
+  valid_sat_num: 13
+  strong_sat_num: 14
+  min_sat_num: 3
+  #  max_reject_num: 10
+  max_reject_num: 10
+  nominal_dt: 1.
+  max_visible_sat: 24
+  lat_min: 23.1419923966666
+  lat_max: 23.1848497849999
+  lon_min: 113.439967843333
+  lon_max: 113.52031935
+  # 79 trajs
+  xecef_normal: -2000000
+  yecef_normal: 5000000
+  zecef_normal: 2000000
+
+  xecef_min: -2344950
+  yecef_min: 5373925
+  zecef_min: 2471965
+  xecef_max: -2318450
+  yecef_max: 5393695
+  zecef_max: 2502528
+
+  # res_min=-200.55
+  # res_max=500.0
+  res_max: 100
+  losx_min: -0.975754418
+  losx_max: 0.621463432195474
+  losy_min: -0.229344003
+  losy_max: 0.987156913
+  losz_min: -0.718626583
+  losz_max: 0.878697739
+
+  # trajectory lengh
+  outlayer_in_end: 113
+  outlayer_in_end_ecef: 0
+
+  CN0_min: 20
+  CN0_max: 51
+  CN0_minmax: 15.800
+  CN0_maxmin: 45.400
+  CNO_distmin: 21.282
+  CNO_distmax: 46.283
+
+  PRU_min: 0.600
+  PRU_max: 149
+  PRU_minmax: 2.099
+  PRU_maxmin: 54.262
+  PRU_distmin: 0.897
+  PRU_distmax: 21.152
+
+  AA_min: 0.000
+  AA_max: 359.999
+  AA_minmax: 42.508
+  AA_maxmin: 317.554
+  AA_distmin: 24.960
+  AA_distmax: 338.317
+
+  EA_min: 0.262
+  EA_max: 1.2085
+  EA_minmax: 12.501
+  EA_maxmin: 67.262
+  EA_distmin: 7.675
+  EA_distmax: 68.257
+
+  Prate_min: -875.295
+  Prate_max: 952.739
+  Prate_minmax: -470.863
+  Prate_maxmin: 655.793
+  Prate_distmin: -558.267
+  Prate_distmax: 654.926
+
+  covx_max: 1.25
+  covx_min: -1.25
+  covv_max: 0.8
+  covv_min: -0.8
+
+  # define feature dimension
+  CN0PRUAAEA_num: 8  # 伪距残差+LOS（3D）+CN0+伪距不确定性+高度角+方位角
+  CN0PRUEA_num: 7  # 伪距残差+LOS（3D）+CN0+伪距不确定性+高度角
+  CN0EA_num: 6  # 伪距残差+LOS（3D）+CN0+高度角
+  CN0_num: 5  # 伪距残差+LOS（3D）+CN0
+  Prlos_num: 4
+  #  outlier_velocity: 37  # m/s（国内最高限速33m/s）
+  interrupt_time: 7
+  #  interrupt_time: 9
+  # 中断时间
+  k_xy: 4.29
+
+  initial_P: 0.
+  #  sigma_m_pos: 4.766412011
+  #  sigma_m_pos: 20.22747641698
+
+  #  sigma_m_vel: 1.677028651
+  #  sigma_m_vel: 18.96436063672
+
+  n_sigma: 5
+  #  n_sigma: 6.43556935521
+
+  sigma_a: 1e-4
+  #  sigma_a: 24.09569471675
+
+  bias_scale: 0.5
+  #  bias_scale: 0.05600756779
+  DIST_THRES: {
+    0: 7,
+    1: 14,
+    2: 1e4,
+    3: 1e4,
+  }
+  action_layout:
+    dR_idx: [ 0, 1, 2 ]
+    #    dR_idx: [ 0, 1, 2 ,3, 4, 5 ]
+    #    dQ_idx: [ 6 ]
+    dK_idx: [ 3 ]
+    #    dB_idx: [ 7, 8, 9 ]
+  rtk_fixed_thres:
+    forest: 4
+    canyon: 6
+    overpass: 0.38
+    openroad: 0.04
+  L_scale_rtk:
+    canyon: { "mean": 13.132,"std": 18.676 }
+    highway: { "mean": 2.180,"std": 3.083 }
+    overpass: { "mean": 5.744,"std": 5.532 }
+    forest: { "mean": 4.541,"std": 3.921 }
+    openroad: { "mean": 3.249,"std": 6.685 }
+    # 场景 (Scenario)	Base_L (估算)	Target_L (归一化分母)	旧红线 (5.0)	新红线 (8.0)	生存空间评价
+    #OpenRoad	~4.31m	1.50m (触发Floor)	7.50m	12.00m	舒适区。Agent 有充足的空间尝试 Q/R 调节。
+    #Forest	~7.04m	2.11m	10.55m	16.88m	极为宽裕。Forest 最大误差才 14m，Agent 几乎不会因绝对误差而死。
+    #Highway	~7.75m	2.33m	11.65m	18.64m	关键扩容。旧红线(11m) 极易误触，新红线(18m) 能容忍中等程度的漂移。
+    #Overpass	~7.45m	2.24m	11.20m	17.92m	安全。足以应对大多数高架桥下的信号抖动。
+    #Canyon	~15.60m	4.68m	23.40m	37.44m	必要的宽恕。Canyon 极为困难，37m 的容忍度允许 Agent 在几乎无信号时“盲开”一段距离。
+  L_scale_kf:
+    canyon: { "mean": 10.841,"std": 13.542 }
+    highway: { "mean": 1.867,"std": 1.689 }
+    overpass: { "mean": 5.086,"std": 5.840 }
+    forest: { "mean": 4.608,"std": 4.020 }
+    openroad: { "mean": 2.819,"std": 3.595 }
+    # SCENARIO_CONFIG: Generated from legacy logs
+    # Usage: Use 'target_L' as the primary term in the penalty function denominator.
+  #    SCENARIO_PARAMS = {
+  #    'Canyon': { 'base_L': 11.365, 'target_L': 3.409, 'sniper_thres': 27.277 },
+  #    'Forest': { 'base_L': 6.111,  'target_L': 1.833, 'sniper_thres': 14.667 },
+  #    'Highway': { 'base_L': 4.284,  'target_L': 1.285, 'sniper_thres': 10.282 },
+  #    'Openroad': { 'base_L': 3.283,  'target_L': 0.985, 'sniper_thres': 7.879 },
+  #    'Overpass': { 'base_L': 4.289,  'target_L': 1.287, 'sniper_thres': 10.294 },
+  #}
+  scene_weight:
+    forest: 1.0    # 核心：Forest 梯度加倍
+    canyon: 1.0    # 辅助：Canyon 小幅提升
+    highway: 0.5
+    overpass: 0.8
+    openroad: 1.0
+  sniper_line_kf:
+    forest: 171.98
+    canyon: 208.30
+    highway: 25.78
+    overpass: 291.15
+    openroad: 374.47
+  sniper_line_rtk:
+    forest: 208.02
+    canyon: 1495.56
+    highway: 154.33
+    overpass: 103.90
+    openroad: 1473.24
+  avg_episode_len:
+    forest: 445
+    canyon: 1554
+    highway: 367
+    overpass: 346
+    openroad: 868

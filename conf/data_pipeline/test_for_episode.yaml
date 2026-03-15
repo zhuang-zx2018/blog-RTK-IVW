@@ -1,0 +1,26 @@
+processed_data:
+  data_truth_dic: 'aligned_truth_data.pkl'
+  losfeature: 'aligned_features_data.pkl'
+  trip_sum_df: 'raw_scenario_ID_GDGS.csv'
+tripID_to_exclude: [
+  # 暂时缺少数据 噪声矩阵XX\YY\ZZ
+  'DXC-PM-LJQ1',
+  'DXC-AM-XG1',
+  'DXC-AM-LJQ1',
+  'DXC-PM-XG1',
+  'CHY-PM-SL2',
+  'CHY-AM-XG1',
+  'CHY-AM-SL2',
+
+  # 大学城峡谷差距特别大
+  #  "DXC-PM-XG2",
+  #  "DXC-AM-XG2",
+]
+tripID_to_choose: [
+  #  'DXC-PM-SL2',
+  #  'DXC-PM-LJQ3',
+  #  'CHY-PM-LJQ2',
+  #  'CHY-PM-XG3',
+  #  'CHY-AM-SL1',
+  #  'CHY-AM-KK1',
+]

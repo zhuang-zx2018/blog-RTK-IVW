@@ -1,0 +1,15 @@
+processed_data:
+  data_truth_dic: 'raw_df_pos_GDGS.pkl'
+  losfeature: 'processed_features_BDS_GDGS.pkl'
+  trip_sum_df: 'raw_scenario_ID_GDGS.csv'
+tripID_to_exclude: [
+  'DXC-PM-LJQ1',
+  'DXC-AM-XG1',
+  'DXC-AM-LJQ1',
+  'DXC-PM-XG1',
+  'CHY-PM-SL2',
+  'CHY-AM-XG1',
+  'CHY-AM-SL2',
+]
+tripID_to_choose: [
+]
